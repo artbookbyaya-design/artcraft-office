@@ -41,10 +41,12 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 # Apps with an official web build, in website display order.
-# FilmCraft and StencilCraft are desktop-only and intentionally absent.
+# StencilCraft is desktop-only (no web build) and intentionally absent.
+# FilmCraft ships an official filmcraft-web-*.zip release asset.
 APPS = [
     "photocraft",
     "vectorcraft",
+    "filmcraft",
     "lightcraft",
     "pdfcraft",
     "effectcraft",
@@ -255,6 +257,7 @@ def build_app(app: str, out_dir: Path, tmp_dir: Path) -> dict:
 
 APP_DISPLAY_NAMES = {
     "photocraft": "PhotoCraft",
+    "filmcraft": "FilmCraft",
     "vectorcraft": "VectorCraft",
     "lightcraft": "LightCraft",
     "pdfcraft": "PdfCraft",
