@@ -1,0 +1,65 @@
+name: Deploy ArtCraft office web apps to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Weekly rebuild so the hosted apps track the latest official releases.
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out launcher and build script
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download official web builds and assemble site/
+        env:
+          # Raises GitHub API rate limits for release lookups.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Office apps only: all 16 web builds together are ~1.23 GB unzipped,
+        # over the GitHub Pages 1 GB site cap. Art apps and the main launcher
+        # live in the sibling repo/site artcraft-mobile. This subset is ~0.45 GB.
+        run: python3 build_site.py --out site --apps pdfcraft wordcraft deckcraft cadcraft gridcraft craft-anything
+
+      - name: Show site size
+        run: |
+          du -sh site
+          cat site/versions.json
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
