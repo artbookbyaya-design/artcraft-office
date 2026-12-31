@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<title>ArtCraft للمكتب على الهاتف</title>
+<meta name="description" content="تطبيقات ArtCraft المكتبية والإنتاجية مفتوحة المصدر تعمل من متصفح الهاتف">
+<style>
+  :root{
+    --bg:#111318; --panel:#1b1e26; --panel2:#222633; --text:#f4f1ea; --muted:#b9b4a8;
+    --line:#333949; --accent:#e8b34b; --ok:#57c98a; --radius:18px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0; background:radial-gradient(120% 60% at 50% -10%, #2a2f42 0%, var(--bg) 55%);
+       color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;
+       line-height:1.55; padding:env(safe-area-inset-top) 16px calc(28px + env(safe-area-inset-bottom));}
+  .wrap{max-width:880px; margin:0 auto}
+  header{padding:30px 2px 8px; text-align:center}
+  .mark{width:58px;height:58px;margin:0 auto 12px;border:2px solid var(--accent);border-radius:50%;
+        display:grid;place-items:center;font-size:26px;font-weight:800;color:var(--accent)}
+  h1{margin:0 0 6px;font-size:clamp(26px,6.5vw,40px);letter-spacing:.2px}
+  .sub{color:var(--muted);margin:0 auto;max-width:620px;font-size:16px}
+  .back{display:block;margin:20px 0 6px;background:var(--panel);border:1px solid var(--accent);
+        border-radius:var(--radius);padding:14px 16px;color:var(--text);text-decoration:none;
+        font-weight:700;text-align:center}
+  .back:active{transform:scale(.985)}
+  .notice{margin:14px 0 6px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+          padding:14px 16px;font-size:14.5px;color:var(--muted)}
+  .notice strong{color:var(--text)}
+  .notice ul{margin:8px 0 0;padding-inline-start:20px}
+  .notice li{margin:3px 0}
+  h2{font-size:19px;margin:26px 2px 12px}
+  .grid{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:560px){.grid{grid-template-columns:1fr 1fr}}
+  @media(min-width:820px){.grid{grid-template-columns:1fr 1fr 1fr}}
+  .card{display:block;text-decoration:none;color:inherit;background:linear-gradient(160deg,var(--panel2),var(--panel));
+        border:1px solid var(--line);border-radius:var(--radius);padding:16px;min-height:118px;position:relative;overflow:hidden}
+  .card::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:5px;background:var(--c,#888)}
+  .card:active{transform:scale(.985)}
+  .card .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .name{font-size:19px;font-weight:750;direction:ltr;text-align:right}
+  .badge{flex:none;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;border:1px solid var(--line);color:var(--muted)}
+  .badge.web{color:#0d1512;background:var(--ok);border-color:transparent}
+  .desc{color:var(--muted);font-size:14.5px;margin:8px 0 10px}
+  .meta{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+  .ver{direction:ltr;font-variant-numeric:tabular-nums}
+  .go{color:var(--accent);font-weight:700}
+  footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text-align:center}
+  footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark" aria-hidden="true">A</div>
+    <h1>ArtCraft للمكتب</h1>
+    <p class="sub">تطبيقات مكتبية وإنتاجية مفتوحة المصدر تعمل مباشرة من متصفح هاتفك، دون تثبيت.</p>
+  </header>
+
+  <a class="back" href="https://artbookbyaya-design.github.io/artcraft-mobile/">← كل تطبيقات ArtCraft على الهاتف (صفحة التشغيل الرئيسية)</a>
+
+  <section class="notice" aria-label="تنبيهات مهمة">
+    <strong>قبل أن تبدأ:</strong>
+    <ul>
+      <li>هذه استضافة شخصية غير رسمية لنسخ الويب الرسمية مفتوحة المصدر من فريق <span dir="ltr">ArtCraft / storytold</span>.</li>
+      <li>التطبيقات ما تزال في مرحلة ألفا مبكرة أو قيد التطوير، وقد تكون بطيئة أو غير مستقرة على الهاتف.</li>
+      <li>لا يوجد حفظ تلقائي في نسخ الويب: احفظ عملك أو صدّره قبل إغلاق التبويب أو إعادة تحميله.</li>
+      <li>التجربة أفضل في Safari بوضع أفقي (Landscape)، وقد يستغرق أول تشغيل وقتًا لتحميل التطبيق.</li>
+    </ul>
+  </section>
+
+  <h2>تطبيقات المكتب والإنتاجية</h2>
+  <main class="grid">
+    <a class="card" style="--c:#ff5252" href="./pdfcraft/">
+      <div class="top"><span class="name">PdfCraft</span><span class="badge web">ويب</span></div>
+      <p class="desc">قراءة وتنظيم ودمج وتقسيم وحماية ملفات PDF.</p>
+      <div class="meta"><span class="ver" data-version-for="pdfcraft"></span><span class="go">تشغيل ←</span></div>
+    </a>
+    <a class="card" style="--c:#90caf9" href="./wordcraft/">
+      <div class="top"><span class="name">WordCraft</span><span class="badge web">ويب</span></div>
+      <p class="desc">معالجة نصوص سريعة للمستندات.</p>
+      <div class="meta"><span class="ver" data-version-for="wordcraft"></span><span class="go">تشغيل ←</span></div>
+    </a>
+    <a class="card" style="--c:#ffb74d" href="./deckcraft/">
+      <div class="top"><span class="name">DeckCraft</span><span class="badge web">ويب</span></div>
+      <p class="desc">إنشاء العروض التقديمية والشرائح.</p>
+      <div class="meta"><span class="ver" data-version-for="deckcraft"></span><span class="go">تشغيل ←</span></div>
+    </a>
+    <a class="card" style="--c:#e0e0e0" href="./cadcraft/">
+      <div class="top"><span class="name">CADCraft</span><span class="badge web">ويب</span></div>
+      <p class="desc">رسم هندسي وتصميم بمساعدة الحاسوب CAD.</p>
+      <div class="meta"><span class="ver" data-version-for="cadcraft"></span><span class="go">تشغيل ←</span></div>
+    </a>
+    <a class="card" style="--c:#aed581" href="./gridcraft/">
+      <div class="top"><span class="name">GridCraft</span><span class="badge web">ويب</span></div>
+      <p class="desc">جداول بيانات وتحليل بيانات.</p>
+      <div class="meta"><span class="ver" data-version-for="gridcraft"></span><span class="go">تشغيل ←</span></div>
+    </a>
+    <a class="card" style="--c:#f48fb1" href="./craft-anything/">
+      <div class="top"><span class="name">Craft Anything</span><span class="badge web">ويب</span></div>
+      <p class="desc">استكشاف كيفية عمل البرامج وبناء نسختك الخاصة.</p>
+      <div class="meta"><span class="ver" data-version-for="craft-anything"></span><span class="go">تشغيل ←</span></div>
+    </a>
+  </main>
+
+  <footer>
+    <p>استضافة شخصية غير رسمية. التطبيقات من فريق
+      <a href="https://getartcraft.com/apps" dir="ltr">ArtCraft</a>،
+      والمصدر على
+      <a href="https://github.com/storytold" dir="ltr">github.com/storytold</a>
+      برخص مفتوحة المصدر (MIT / Apache-2.0 بحسب كل تطبيق).</p>
+    <p id="built"></p>
+  </footer>
+</div>
+
+<script>
+(function(){
+  // Fill in versions from versions.json written by build_site.py (optional).
+  fetch('./versions.json', {cache:'no-cache'})
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(data){
+      if(!data || !data.apps) return;
+      document.querySelectorAll('[data-version-for]').forEach(function(el){
+        var info = data.apps[el.getAttribute('data-version-for')];
+        if(info && info.version) el.textContent = info.version;
+      });
+      if(data.generated_at){
+        document.getElementById('built').textContent =
+          'آخر تحديث للنسخ المستضافة: ' + new Date(data.generated_at).toLocaleDateString('ar');
+      }
+    })
+    .catch(function(){ /* versions are decorative; ignore */ });
+})();
+</script>
+</body>
+</html>
