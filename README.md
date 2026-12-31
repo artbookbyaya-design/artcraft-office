@@ -82,6 +82,10 @@ license files inside each web build and its upstream repository.
 - **لا يوجد حفظ تلقائي** في نسخ الويب: احفظ عملك أو صدّره قبل إغلاق
   التبويب أو إعادة تحميله.
 - التطبيقات في مرحلة ألفا مبكرة / قيد التطوير، فتوقّع بطئًا أو أخطاء.
+- كل تطبيق مغلف بطبقة هاتف تُحقن وقت البناء: ملاءمة تلقائية لعرض الشاشة
+  في الوضع العمودي (مع زر «ملاءمة/حجم فعلي»)، شريط تحكم صغير (الرئيسية /
+  ملء الشاشة)، مؤشر تحميل بالعربية، ودعم الإضافة إلى الشاشة الرئيسية
+  (PWA) مع تخزين مؤقت يجعل التحميلات التالية أسرع.
 
 - Use a current Safari, preferably in landscape; the app UIs are designed
   for desktop first.
@@ -89,6 +93,10 @@ license files inside each web build and its upstream repository.
 - **No autosave** in the web builds: save or export your work before closing
   or reloading the tab.
 - The apps are early alpha / in development, so expect slowness or bugs.
+- Each app page gets a build-time phone wrapper: automatic fit-to-width
+  in portrait (with a fit/actual-size toggle), a small control bar
+  (home / fullscreen), an Arabic loading overlay, and PWA home-screen
+  support with a cache-first service worker for faster repeat loads.
 
 ## حدود معروفة / Known limits
 

@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111318">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ArtCraft">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <title>ArtCraft للمكتب على الهاتف</title>
 <meta name="description" content="تطبيقات ArtCraft المكتبية والإنتاجية مفتوحة المصدر تعمل من متصفح الهاتف">
 <style>
@@ -48,6 +55,15 @@
   .go{color:var(--accent);font-weight:700}
   footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text-align:center}
   footer a{color:var(--accent)}
+
+  .meta{flex-wrap:wrap;gap:4px 10px}
+  .size{white-space:nowrap}
+  .howto{margin-top:30px;background:var(--panel);border:1px solid var(--line);
+         border-radius:var(--radius);padding:6px 18px 14px;color:var(--muted);font-size:14.5px}
+  .howto h2{margin:16px 0 8px;color:var(--text)}
+  .howto ol{margin:0;padding-inline-start:20px}
+  .howto li{margin:7px 0}
+  .howto strong{color:var(--text)}
 </style>
 </head>
 <body>
@@ -75,34 +91,52 @@
     <a class="card" style="--c:#ff5252" href="./pdfcraft/">
       <div class="top"><span class="name">PdfCraft</span><span class="badge web">ويب</span></div>
       <p class="desc">قراءة وتنظيم ودمج وتقسيم وحماية ملفات PDF.</p>
-      <div class="meta"><span class="ver" data-version-for="pdfcraft"></span><span class="go">تشغيل ←</span></div>
+      <div class="meta"><span class="ver" data-version-for="pdfcraft"></span><span class="size">حجم التحميل تقريبًا 47MB</span><span class="go">تشغيل ←</span></div>
     </a>
     <a class="card" style="--c:#90caf9" href="./wordcraft/">
       <div class="top"><span class="name">WordCraft</span><span class="badge web">ويب</span></div>
       <p class="desc">معالجة نصوص سريعة للمستندات.</p>
-      <div class="meta"><span class="ver" data-version-for="wordcraft"></span><span class="go">تشغيل ←</span></div>
+      <div class="meta"><span class="ver" data-version-for="wordcraft"></span><span class="size">حجم التحميل تقريبًا 44MB</span><span class="go">تشغيل ←</span></div>
     </a>
     <a class="card" style="--c:#ffb74d" href="./deckcraft/">
       <div class="top"><span class="name">DeckCraft</span><span class="badge web">ويب</span></div>
       <p class="desc">إنشاء العروض التقديمية والشرائح.</p>
-      <div class="meta"><span class="ver" data-version-for="deckcraft"></span><span class="go">تشغيل ←</span></div>
+      <div class="meta"><span class="ver" data-version-for="deckcraft"></span><span class="size">حجم التحميل تقريبًا 25MB</span><span class="go">تشغيل ←</span></div>
     </a>
     <a class="card" style="--c:#e0e0e0" href="./cadcraft/">
       <div class="top"><span class="name">CADCraft</span><span class="badge web">ويب</span></div>
       <p class="desc">رسم هندسي وتصميم بمساعدة الحاسوب CAD.</p>
-      <div class="meta"><span class="ver" data-version-for="cadcraft"></span><span class="go">تشغيل ←</span></div>
+      <div class="meta"><span class="ver" data-version-for="cadcraft"></span><span class="size">حجم التحميل تقريبًا 18MB</span><span class="go">تشغيل ←</span></div>
     </a>
     <a class="card" style="--c:#aed581" href="./gridcraft/">
       <div class="top"><span class="name">GridCraft</span><span class="badge web">ويب</span></div>
       <p class="desc">جداول بيانات وتحليل بيانات.</p>
-      <div class="meta"><span class="ver" data-version-for="gridcraft"></span><span class="go">تشغيل ←</span></div>
+      <div class="meta"><span class="ver" data-version-for="gridcraft"></span><span class="size">حجم التحميل تقريبًا 14MB</span><span class="go">تشغيل ←</span></div>
     </a>
     <a class="card" style="--c:#f48fb1" href="./craft-anything/">
       <div class="top"><span class="name">Craft Anything</span><span class="badge web">ويب</span></div>
       <p class="desc">استكشاف كيفية عمل البرامج وبناء نسختك الخاصة.</p>
-      <div class="meta"><span class="ver" data-version-for="craft-anything"></span><span class="go">تشغيل ←</span></div>
+      <div class="meta"><span class="ver" data-version-for="craft-anything"></span><span class="size">حجم التحميل تقريبًا 3MB</span><span class="go">تشغيل ←</span></div>
     </a>
   </main>
+
+  <section class="howto" aria-label="إضافة التطبيقات إلى الشاشة الرئيسية">
+    <h2>أضفها كتطبيقات على الشاشة الرئيسية</h2>
+    <ol>
+      <li><strong>صفحة التشغيل:</strong> افتح هذه الصفحة في Safari، ثم اضغط زر
+        <strong>المشاركة</strong> ← <strong>«إضافة إلى الشاشة الرئيسية»</strong>،
+        وسمّها «ArtCraft» واضغط <strong>إضافة</strong>.</li>
+      <li><strong>تطبيق بعينه:</strong> افتح التطبيق من البطاقات أعلاه وانتظر اكتمال
+        تحميله، ثم <strong>المشاركة ← إضافة إلى الشاشة الرئيسية</strong> وسمّه باسمه،
+        فتحصل على أيقونة مستقلة تفتحه مباشرة.</li>
+      <li>استخدم الهاتف <strong>أفقيًا</strong> داخل التطبيقات؛ واجهاتها مصممة
+        لشاشات عريضة، وفي الوضع العمودي تُصغَّر لتناسب عرض الشاشة.</li>
+      <li>أول تحميل لكل تطبيق ينزّل عشرات الميغابايتات وقد يستغرق نحو ٢٠ ثانية
+        أو أكثر؛ التحميلات التالية أسرع بفضل التخزين المؤقت. يُفضّل Wi-Fi أول مرة.</li>
+      <li><strong>لا يوجد حفظ تلقائي:</strong> احفظ عملك أو صدّره قبل إغلاق
+        التطبيق أو إعادة تحميله.</li>
+    </ol>
+  </section>
 
   <footer>
     <p>استضافة شخصية غير رسمية. التطبيقات من فريق

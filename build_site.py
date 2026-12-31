@@ -6,7 +6,10 @@ For each Crafting App with a web build, this script:
   2. downloads the official ``<app>-web-<version>.zip`` release asset,
   3. verifies it against the release's ``SHA256SUMS.txt`` asset when present,
   4. unzips it safely (zip-slip protected) into ``<out>/<app>/``,
-  5. writes ``<out>/versions.json``, copies ``index.html`` next to this script
+  5. post-processes each app page for phones (PWA metas/manifest, viewport
+     fitting, Arabic loading overlay + control bar, service worker),
+  6. generates site-root icons + launcher manifest, writes
+     ``<out>/versions.json``, copies ``index.html`` next to this script
      into ``<out>/`` and creates ``<out>/.nojekyll``.
 
 Standard library only, so it runs the same locally and in GitHub Actions.
@@ -23,10 +26,14 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import math
 import os
+import re
 import shutil
+import struct
 import sys
 import tempfile
+import zlib
 import urllib.error
 import urllib.request
 import zipfile
@@ -208,6 +215,11 @@ def build_app(app: str, out_dir: Path, tmp_dir: Path) -> dict:
     unzipped = safe_extract(zip_path, dest)
     zip_path.unlink(missing_ok=True)
 
+    try:
+        post_process_app(app, dest, version)
+    except Exception as exc:  # wrapper must never fail an otherwise good app
+        warn(f"{app}: phone wrapper post-processing failed ({exc}); app left as-is")
+
     if not (dest / "index.html").exists():
         warn(f"{app}: no index.html at {dest} after unzip; the app may not load from ./{app}/")
 
@@ -221,6 +233,463 @@ def build_app(app: str, out_dir: Path, tmp_dir: Path) -> dict:
         "release_url": release.get("html_url"),
         "has_index_html": (dest / "index.html").exists(),
     }
+
+
+# ---------------------------------------------------------------------------
+# Phone wrapper: injected into each app's index.html at build time.
+#
+# The upstream web builds are desktop-first: on a phone in portrait the UI
+# is wider than the screen and gets clipped, first load is a long dark
+# screen with little feedback, and there is no home-screen/PWA behaviour.
+# We cannot change the apps, so each app page gets a small self-contained
+# wrapper (no external dependencies) that:
+#   * fits the full desktop UI into portrait width (viewport width=1152)
+#     and uses the real device width in landscape, with a user toggle;
+#   * shows an Arabic loading overlay until the app's own loading element
+#     goes away (with hard fallbacks so it can never trap the user);
+#   * adds a small collapsible Arabic control bar (home / fullscreen /
+#     fit-vs-actual size);
+#   * registers a conservative cache-first service worker so repeat loads
+#     do not re-download tens of MB of WebAssembly.
+# ---------------------------------------------------------------------------
+
+APP_DISPLAY_NAMES = {
+    "photocraft": "PhotoCraft",
+    "vectorcraft": "VectorCraft",
+    "lightcraft": "LightCraft",
+    "pdfcraft": "PdfCraft",
+    "effectcraft": "EffectCraft",
+    "anicraft": "AniCraft",
+    "designcraft": "DesignCraft",
+    "figcraft": "FigCraft",
+    "texturecraft": "TextureCraft",
+    "materialcraft": "MaterialCraft",
+    "soundcraft": "SoundCraft",
+    "wordcraft": "WordCraft",
+    "deckcraft": "DeckCraft",
+    "cadcraft": "CADCraft",
+    "gridcraft": "GridCraft",
+    "craft-anything": "Craft Anything",
+}
+
+WRAPPER_MARKER = "<!-- artcraft-phone-wrapper:v1 -->"
+
+# __AC_APP_NAME__ is replaced with the app display name at build time.
+WRAPPER_HTML = r"""
+<!-- artcraft-phone-wrapper:v1 -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="__AC_APP_NAME__">
+<meta name="theme-color" content="#111318">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+  #ac-wait{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:calc(14px*var(--ac-u,1));
+    background:rgba(13,14,18,.88);color:#f4f1ea;text-align:center;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;
+    padding:calc(24px*var(--ac-u,1));pointer-events:none;transition:opacity .35s ease}
+  #ac-wait.ac-hide{opacity:0}
+  #ac-wait .ac-spin{width:calc(46px*var(--ac-u,1));height:calc(46px*var(--ac-u,1));
+    border-radius:50%;border:calc(4px*var(--ac-u,1)) solid rgba(232,179,75,.25);
+    border-top-color:#e8b34b;animation:ac-rot 1s linear infinite}
+  @keyframes ac-rot{to{transform:rotate(360deg)}}
+  #ac-wait p{margin:0;font-size:calc(17px*var(--ac-u,1));line-height:1.6;max-width:34em}
+  #ac-wait .ac-sub{color:#b9b4a8;font-size:calc(14px*var(--ac-u,1))}
+  #ac-wait button{pointer-events:auto;background:rgba(255,255,255,.08);color:#f4f1ea;
+    border:1px solid rgba(255,255,255,.35);border-radius:999px;cursor:pointer;
+    font-size:calc(14px*var(--ac-u,1));padding:calc(7px*var(--ac-u,1)) calc(18px*var(--ac-u,1))}
+  #ac-bar{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483001;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 10px*var(--ac-u,1));
+    display:flex;align-items:center;gap:calc(6px*var(--ac-u,1));direction:rtl;
+    background:rgba(17,19,24,.72);border:1px solid rgba(255,255,255,.18);
+    border-radius:999px;padding:calc(5px*var(--ac-u,1)) calc(8px*var(--ac-u,1));
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    opacity:.92;transition:opacity .4s ease;max-width:96vw}
+  #ac-bar.ac-dim{opacity:.38}
+  #ac-bar a,#ac-bar button{color:#f4f1ea;text-decoration:none;background:transparent;
+    border:0;cursor:pointer;white-space:nowrap;border-radius:999px;
+    font-size:calc(13.5px*var(--ac-u,1));line-height:1.3;
+    padding:calc(6px*var(--ac-u,1)) calc(10px*var(--ac-u,1))}
+  #ac-bar a:active,#ac-bar button:active{background:rgba(232,179,75,.35)}
+  #ac-bar .ac-handle{color:#e8b34b;font-weight:700;padding-inline:calc(6px*var(--ac-u,1))}
+  #ac-bar.ac-collapsed a,#ac-bar.ac-collapsed .ac-opt{display:none}
+</style>
+<script>
+(function(){
+  'use strict';
+  var FIT_WIDTH = 1152;
+  var startTime = Date.now();
+  var loadTime = null;
+  window.addEventListener('load', function(){ loadTime = Date.now(); });
+
+  function phoneLike(){
+    try{
+      if(window.matchMedia && window.matchMedia('(pointer:coarse)').matches) return true;
+    }catch(e){}
+    return Math.min(window.screen.width||9999, window.screen.height||9999) < 820;
+  }
+  if(!phoneLike()) return; /* desktop: leave the app exactly as upstream made it */
+
+  /* ---- viewport fitting ----------------------------------------------- */
+  var meta = document.querySelector('meta[name="viewport"]');
+  if(!meta){
+    meta = document.createElement('meta');
+    meta.setAttribute('name','viewport');
+    document.head.appendChild(meta);
+  }
+  var storeKey = 'ac-viewport-mode:' + location.pathname;
+  var mode = null; /* 'fit' | 'actual' | null = automatic by orientation */
+  try{ mode = sessionStorage.getItem(storeKey); }catch(e){}
+  if(mode !== 'fit' && mode !== 'actual') mode = null;
+
+  function isPortrait(){
+    return window.innerHeight >= window.innerWidth;
+  }
+  function effectiveFit(){
+    if(mode === 'fit') return true;
+    if(mode === 'actual') return false;
+    return isPortrait();
+  }
+  function applyViewport(){
+    var fit = effectiveFit();
+    meta.setAttribute('content', fit
+      ? 'width=' + FIT_WIDTH + ', viewport-fit=cover'
+      : 'width=device-width, initial-scale=1, viewport-fit=cover');
+    /* In fit mode the layout viewport is FIT_WIDTH wide but shown on a
+       ~390px screen, so wrapper UI would render at ~1/3 size. Scale its
+       fonts/padding back up via --ac-u. */
+    var screenW = Math.min(window.screen.width||390, window.screen.height||390);
+    var u = fit ? Math.min(3.2, Math.max(1, FIT_WIDTH / Math.max(300, screenW))) : 1;
+    document.documentElement.style.setProperty('--ac-u', String(u));
+    var toggle = document.getElementById('ac-fit-toggle');
+    if(toggle) toggle.textContent = fit ? 'حجم فعلي' : 'ملاءمة الشاشة';
+  }
+  applyViewport();
+
+  var resizeTimer = null, lastPortrait = isPortrait();
+  function onGeometryChange(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function(){
+      var p = isPortrait();
+      if(p !== lastPortrait){ lastPortrait = p; applyViewport(); }
+    }, 180);
+  }
+  window.addEventListener('orientationchange', onGeometryChange);
+  window.addEventListener('resize', onGeometryChange);
+
+  /* ---- loading overlay + control bar ----------------------------------- */
+  var overlay = null, overlayGone = false, pollTimer = null, observer = null;
+  function hideOverlay(){
+    if(overlayGone) return;
+    overlayGone = true;
+    if(pollTimer) clearInterval(pollTimer);
+    if(observer) observer.disconnect();
+    if(overlay){
+      overlay.classList.add('ac-hide');
+      setTimeout(function(){ if(overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 420);
+    }
+  }
+  function loadingElements(){
+    return Array.prototype.slice.call(document.querySelectorAll('[id*="loading" i]'))
+      .filter(function(el){ return el.id !== 'ac-wait'; });
+  }
+  function elementVisible(el){
+    try{
+      var s = window.getComputedStyle(el);
+      if(s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+      return el.getClientRects().length > 0;
+    }catch(e){ return false; }
+  }
+  var sawLoading = false;
+  function checkOverlay(){
+    if(overlayGone) return;
+    var els = loadingElements();
+    if(els.length) sawLoading = true;
+    var now = Date.now();
+    if(sawLoading && !els.some(elementVisible)){ hideOverlay(); return; }
+    if(loadTime && document.querySelector('canvas') && now - loadTime >= 12000){
+      hideOverlay(); return;
+    }
+    if(now - startTime >= 90000) hideOverlay();
+  }
+
+  function buildUi(){
+    if(!document.body) return;
+    overlay = document.createElement('div');
+    overlay.id = 'ac-wait';
+    overlay.setAttribute('dir','rtl');
+    overlay.setAttribute('lang','ar');
+    overlay.innerHTML =
+      '<div class="ac-spin" aria-hidden="true"></div>' +
+      '<p>جارٍ تحميل التطبيق…</p>' +
+      '<p class="ac-sub">أول مرة قد يستغرق التحميل وقتًا (عشرات الميغابايتات). ' +
+      'يُفضّل الوضع الأفقي، واحفظ عملك وصدّره قبل الإغلاق.</p>' +
+      '<button type="button" id="ac-wait-hide">إخفاء</button>';
+    document.body.appendChild(overlay);
+    document.getElementById('ac-wait-hide').addEventListener('click', hideOverlay);
+
+    var bar = document.createElement('nav');
+    bar.id = 'ac-bar';
+    bar.setAttribute('dir','rtl');
+    bar.setAttribute('lang','ar');
+    bar.setAttribute('aria-label','أدوات الهاتف');
+    var fsSupported = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+    bar.innerHTML =
+      '<button type="button" class="ac-handle" id="ac-bar-handle" aria-label="طي أو إظهار الشريط">☰</button>' +
+      '<a href="../">الرئيسية</a>' +
+      (fsSupported ? '<button type="button" class="ac-opt" id="ac-fs">ملء الشاشة</button>' : '') +
+      '<button type="button" class="ac-opt" id="ac-fit-toggle"></button>';
+    document.body.appendChild(bar);
+    applyViewport(); /* sets toggle label + --ac-u now that the bar exists */
+
+    var dimTimer = null;
+    function wake(){
+      bar.classList.remove('ac-dim');
+      clearTimeout(dimTimer);
+      dimTimer = setTimeout(function(){ bar.classList.add('ac-dim'); }, 4000);
+    }
+    bar.addEventListener('pointerdown', wake);
+    wake();
+
+    document.getElementById('ac-bar-handle').addEventListener('click', function(){
+      bar.classList.toggle('ac-collapsed');
+      wake();
+    });
+    var fsBtn = document.getElementById('ac-fs');
+    if(fsBtn){
+      fsBtn.addEventListener('click', function(){
+        try{
+          if(document.fullscreenElement || document.webkitFullscreenElement){
+            (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+          }else{
+            var el = document.documentElement;
+            (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+          }
+        }catch(e){}
+        wake();
+      });
+    }
+    document.getElementById('ac-fit-toggle').addEventListener('click', function(){
+      mode = effectiveFit() ? 'actual' : 'fit';
+      try{ sessionStorage.setItem(storeKey, mode); }catch(e){}
+      lastPortrait = isPortrait();
+      applyViewport();
+      wake();
+    });
+
+    pollTimer = setInterval(checkOverlay, 500);
+    if(window.MutationObserver){
+      observer = new MutationObserver(checkOverlay);
+      observer.observe(document.body, {childList:true, subtree:true,
+        attributes:true, attributeFilter:['style','class','hidden']});
+    }
+    setTimeout(hideOverlay, 90000); /* hard fallback: never trap the user */
+    checkOverlay();
+  }
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', buildUi);
+  }else{
+    buildUi();
+  }
+
+  /* ---- service worker (repeat-load cache) ------------------------------ */
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      try{
+        navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
+          .catch(function(){});
+      }catch(e){}
+    });
+  }
+})();
+</script>
+"""
+
+SERVICE_WORKER_JS = r"""/* ArtCraft phone wrapper service worker for __AC_APP_ID__ (__AC_VERSION__).
+   Cache-first for same-origin GETs under this app's path, so repeat loads
+   do not re-download the WebAssembly build. The cache name carries the app
+   version, so a weekly rebuild invalidates the old cache on activate.
+   Conservative by design: anything unexpected falls back to the network. */
+'use strict';
+var CACHE = 'artcraft-__AC_APP_ID__-__AC_VERSION__';
+var PREFIX = 'artcraft-__AC_APP_ID__-';
+
+self.addEventListener('install', function(event){
+  event.waitUntil(self.skipWaiting().catch(function(){}));
+});
+
+self.addEventListener('activate', function(event){
+  event.waitUntil(
+    caches.keys().then(function(names){
+      return Promise.all(names.map(function(name){
+        if(name.indexOf(PREFIX) === 0 && name !== CACHE) return caches.delete(name);
+        return null;
+      }));
+    }).then(function(){ return self.clients.claim(); }).catch(function(){})
+  );
+});
+
+self.addEventListener('fetch', function(event){
+  try{
+    var req = event.request;
+    if(req.method !== 'GET') return;
+    if(req.headers && req.headers.get('range')) return;
+    var url = new URL(req.url);
+    if(url.origin !== self.location.origin) return;
+    var scopePath = new URL(self.registration.scope).pathname;
+    if(url.pathname.indexOf(scopePath) !== 0) return;
+    event.respondWith(
+      caches.match(req, {ignoreSearch:false}).then(function(cached){
+        if(cached) return cached;
+        return fetch(req).then(function(resp){
+          if(resp && resp.ok && resp.status === 200 && resp.type === 'basic'){
+            var copy = resp.clone();
+            event.waitUntil(
+              caches.open(CACHE).then(function(cache){ return cache.put(req, copy); })
+                .catch(function(){ /* quota etc.: app still works uncached */ })
+            );
+          }
+          return resp;
+        });
+      }).catch(function(){ return fetch(req); })
+    );
+  }catch(e){
+    /* Never break the app because of the wrapper. */
+  }
+});
+"""
+
+
+def _safe_cache_token(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-") or "unknown"
+
+
+def write_app_manifest(app: str, dest: Path) -> None:
+    """Write <app>/manifest.webmanifest, merging any upstream manifest."""
+    manifest: dict = {}
+    existing = dest / "manifest.webmanifest"
+    if existing.exists():
+        try:
+            parsed = json.loads(existing.read_text(encoding="utf-8"))
+            if isinstance(parsed, dict):
+                manifest = parsed
+        except (OSError, ValueError):
+            manifest = {}
+    name = APP_DISPLAY_NAMES.get(app, app)
+    manifest.update({
+        "name": name,
+        "short_name": name,
+        "start_url": "./",
+        "scope": "./",
+        "display": "standalone",
+        "orientation": "landscape",
+        "background_color": "#111318",
+        "theme_color": "#111318",
+    })
+    icons = [i for i in manifest.get("icons", []) if isinstance(i, dict)]
+    have = {i.get("src") for i in icons}
+    for src, sizes in (("../icon-192.png", "192x192"), ("../icon-512.png", "512x512")):
+        if src not in have:
+            icons.append({"src": src, "sizes": sizes, "type": "image/png", "purpose": "any"})
+    manifest["icons"] = icons
+    existing.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def post_process_app(app: str, dest: Path, version: str) -> None:
+    """Inject the phone wrapper into an unpacked app and add PWA files."""
+    index = dest / "index.html"
+    if index.exists():
+        html = index.read_text(encoding="utf-8", errors="replace")
+        if WRAPPER_MARKER not in html:
+            snippet = WRAPPER_HTML.replace(
+                "__AC_APP_NAME__", APP_DISPLAY_NAMES.get(app, app)
+            )
+            lowered = html.lower()
+            pos = lowered.rfind("</head>")
+            if pos == -1:
+                pos = lowered.find("<body")
+            if pos == -1:
+                warn(f"{app}: no </head> or <body> in index.html; wrapper not injected")
+            else:
+                html = html[:pos] + snippet + html[pos:]
+                index.write_text(html, encoding="utf-8")
+    write_app_manifest(app, dest)
+    sw = (SERVICE_WORKER_JS
+          .replace("__AC_APP_ID__", _safe_cache_token(app))
+          .replace("__AC_VERSION__", _safe_cache_token(version)))
+    (dest / "sw.js").write_text(sw, encoding="utf-8")
+
+
+def _png_bytes(size: int) -> bytes:
+    """Render a dark icon with golden concentric mandala circles (stdlib)."""
+    bg = (17, 19, 24)
+    gold = (232, 179, 75)
+    cream = (244, 241, 234)
+    rings = [(0.16, 0.030), (0.32, 0.022), (0.50, 0.030), (0.68, 0.022), (0.86, 0.034)]
+    dot_rings = [(0.41, 16, 0.038), (0.59, 24, 0.042), (0.77, 32, 0.036)]
+    rows = bytearray()
+    for y in range(size):
+        rows.append(0)  # PNG filter: none
+        dy = (2.0 * (y + 0.5) / size) - 1.0
+        for x in range(size):
+            dx = (2.0 * (x + 0.5) / size) - 1.0
+            r = math.hypot(dx, dy)
+            glow = 0.0
+            for radius, width in rings:
+                glow = max(glow, 1.0 - abs(r - radius) / width)
+            if r > 0.02:
+                theta = math.atan2(dy, dx)
+                for radius, count, dot in dot_rings:
+                    step = 2.0 * math.pi / count
+                    off = abs((theta % step) - step / 2.0)
+                    dist = math.hypot(r - radius, radius * off)
+                    glow = max(glow, 1.0 - dist / dot)
+            glow = max(0.0, min(1.0, glow))
+            if r < 0.085:  # filled centre
+                glow = max(glow, min(1.0, (0.085 - r) / 0.02 + 0.6))
+            base = cream if r < 0.085 else gold
+            rows.extend(
+                round(bg[i] + (base[i] - bg[i]) * glow) for i in range(3)
+            )
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF))
+
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)  # 8-bit RGB
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
+
+
+def write_root_assets(out_dir: Path) -> None:
+    """Site-root icons + launcher manifest (referenced by app wrappers)."""
+    for filename, size in (("icon-192.png", 192), ("icon-512.png", 512),
+                           ("apple-touch-icon.png", 180)):
+        (out_dir / filename).write_bytes(_png_bytes(size))
+    manifest = {
+        "name": "ArtCraft على الهاتف",
+        "short_name": "ArtCraft",
+        "start_url": "./",
+        "scope": "./",
+        "display": "standalone",
+        "orientation": "any",
+        "background_color": "#111318",
+        "theme_color": "#111318",
+        "icons": [
+            {"src": "./icon-192.png", "sizes": "192x192",
+             "type": "image/png", "purpose": "any"},
+            {"src": "./icon-512.png", "sizes": "512x512",
+             "type": "image/png", "purpose": "any"},
+        ],
+    }
+    (out_dir / "manifest.webmanifest").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def dir_size(path: Path) -> int:
@@ -281,6 +750,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         warn(f"index.html not found next to build script ({index_src}); site has no launcher")
     (out_dir / ".nojekyll").write_text("", encoding="utf-8")
+    try:
+        write_root_assets(out_dir)
+    except Exception as exc:
+        warn(f"site-root icons/manifest failed ({exc}); launcher still works")
 
     versions = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
